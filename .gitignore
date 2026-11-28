@@ -1,5 +1,7 @@
 # Per-user runtime files
 settings.json
 alerts.json
+history.csv
 widget.log
 icon.png
+dist/

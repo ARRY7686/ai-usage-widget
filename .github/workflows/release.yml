@@ -1,0 +1,49 @@
+name: Release
+
+# Push a tag like v1.2.0 to publish a release. The notes come from that
+# version's section in CHANGELOG.md, and the zip is attached as the download.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version matches the tag
+        run: |
+          v=$(grep -oP "^\\\$Version = '\K[^']+" UsageWidget.ps1)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "UsageWidget.ps1 says v$v but the tag is $GITHUB_REF_NAME"; exit 1; }
+
+      - name: Build zip
+        run: |
+          mkdir -p dist/ai-usage-widget
+          cp UsageWidget.ps1 Launch.vbs README.md CHANGELOG.md LICENSE dist/ai-usage-widget/
+          cd dist && zip -r "ai-usage-widget-$GITHUB_REF_NAME.zip" ai-usage-widget
+
+      - name: Extract release notes
+        run: |
+          awk -v tag="$GITHUB_REF_NAME" '
+            /^## / { if (found) exit; if (index($0, "## " tag) == 1) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+          cat >> notes.md <<'EOF'
+
+          ### Install
+          1. Download **ai-usage-widget-*.zip** below.
+          2. Right-click the zip → **Properties** → tick **Unblock** → OK (Windows marks downloaded scripts).
+          3. Extract it anywhere and double-click **Launch.vbs**.
+          EOF
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/ai-usage-widget-$GITHUB_REF_NAME.zip" \
+            --title "AI Usage Widget $GITHUB_REF_NAME" --notes-file notes.md
