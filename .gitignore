@@ -1,0 +1,5 @@
+# Per-user runtime files
+settings.json
+alerts.json
+widget.log
+icon.png
